@@ -1,0 +1,22 @@
+[project]
+name = "psgp"
+version = "0.1.0"
+description = "Paper Semantic Graph Protocol - LangGraph implementation for scientific paper analysis"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "langgraph>=1.0.5",
+    "pylatexenc>=2.10",
+    "langchain-core>=0.3.0",
+    "langchain-openai>=1.1.6",
+]
+
+[project.optional-dependencies]
+openai = ["langchain-openai>=0.3.0"]
+anthropic = ["langchain-anthropic>=0.3.0"]
+ollama = ["langchain-ollama>=0.3.0"]
+all = [
+    "langchain-openai>=0.3.0",
+    "langchain-anthropic>=0.3.0",
+    "langchain-ollama>=0.3.0",
+]

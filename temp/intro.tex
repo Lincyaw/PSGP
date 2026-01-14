@@ -1,0 +1,61 @@
+\section{Introduction}
+
+The widespread adoption of cloud-native microservice architectures, while enabling substantial business agility, has also introduced significant operational complexity.
+In such distributed systems, failures are not a matter of if, but when~\cite{addeen2019dynamic}.
+The complex web of service dependencies means that a single fault can trigger a cascade of failures, propagating rapidly throughout the system.
+With enterprise downtime costs estimated to exceed \$23,000 per minute~\cite{cloudzero2025statistics}, the ability to perform rapid and accurate Root Cause Analysis (RCA) has evolved from a technical requirement into a critical business imperative.
+Automating the pinpointing of a fault's origin from vast and varied telemetry data (metrics, logs, and traces), which can reduce the Mean Time To Recovery (MTTR), is therefore essential~\cite{zhang2024failure}.
+The research community has produced a variety of data-driven RCA approaches.
+Early work often concentrated on a single data modality, such as logs~\cite{li2022actionable,pham2024baro,zhang2024illuminating}, metrics~\cite{wang2023interdependent,ikram2022root}, or traces~\cite{gan2023sleuth,ding2023tracediag,tao2024diagnosing,zhang2024trace,jiang2023look,wang2023incremental}.
+More recently, a clear trend has emerged towards multi-modal analysis.
+These approaches integrate heterogeneous data sources to construct a more holistic system view, promising significantly enhanced diagnostic precision~\cite{sun2024art,lee2023eadro,kong2024enhancing,zhu2024hemirca,sun2025interpretable,wang2024mrca,zheng2024mulan,yu2023nezha,zhang2023robust,gu2023trinityrcl,zhang2024no}.
+
+Despite the apparent sophistication of these models, we find their effectiveness is often evaluated against benchmarks that oversimplify real-world failure scenarios.
+This concern is substantiated by our observation that simple rule-based methods can match or even surpass complex state-of-the-art (SOTA) models on four widely-used public benchmarks.
+This discrepancy prompts us to ask a fundamental question: Is the reported progress of SOTA algorithms a true reflection of their advanced designs, or is it an artifact of the inherent simplicity of the benchmarks used for their evaluation?
+We hypothesize that existing public benchmarks lack the complexity and scale required to meaningfully differentiate the capabilities of sophisticated RCA models.
+
+To rigorously investigate this hypothesis, we conduct a systematic empirical study of popular public benchmarks, examining their fault injection strategies, dependency graph structures, and telemetry signal patterns.
+Our analysis reveals a critical limitation: in the majority of cases in existing datasets, the fault symptom of the root-cause service the most prominent.
+This characteristic makes the root cause easily identifiable through simple correlation, obviating the need for complex causal inference that advanced models are designed to perform.
+
+Motivated by this clear gap, we argue for the necessity of systematically designed benchmarks that significantly increase the complexity and challenge for RCA algorithms (e.g., introducing more intricate fault propagation patterns).
+To this end, this paper proposes a framework that automates the generation, collection, and validation of failure scenarios at scale.
+Specifically, our framework incorporates several key innovations over prior work.
+(1) \textbf{Systematic fault generation}. Instead of relying on a small set of manually specified injections, our framework systematically explores a vast fault space defined by 31 fault types across 6 categories by layered random sampling. This allows for the generation of diverse and complex failure scenarios, including those that are difficult to orchestrate manually.
+(2) \textbf{Impact-driven validation}. Acknowledging that not all injected faults lead to observable issues, we introduce a pragmatic validation oracle that filters for failures causing detectable degradation in user-facing SLIs (e.g., success rate, latency). Through our impact-driven validation process, we identify 25 fault types that consistently produce user-facing degradations, ensuring that our final benchmark contains only operationally relevant failure scenarios. While this approach intentionally focuses on user-impactful failures, which represent a primary concern for SREs, it provides a consistent and automatable standard for dataset quality, a feature absent in prior benchmarks.
+(3) \textbf{Highly dynamic system environment}. 
+We implement our framework on TrainTicket~\cite{trainticket}, one of the largest open-source microservice systems, which simulates a real-world online ticketing platform with 50 services. To create a more complex and dynamic environment than previous static, low-QPS (Queries Per Second) benchmarks, we subject the system to a dynamic, state-machine-driven workload. Using this approach, we generate a new benchmark dataset comprising 1,430 distinct validated failure cases. This dataset is uniquely annotated with multi-modal telemetry data and a hierarchical root cause labeling scheme. Unlike existing datasets that typically provide one-to-one mappings, our hierarchical labels recognize that a fine-grained failure inherently implies a coarse-grained one. For instance, a function failure necessarily means its containing service is also faulty.
+
+
+During the dataset construction process, we identify a critical phenomenon often overlooked in existing benchmarks: a large portion of injected faults are silent.
+That is, they do not produce any user-facing impact.
+This observation highlights the vastness of the potential fault space and underscores the necessity of an impact-driven validation process to create a benchmark focused on operationally relevant problems.
+While we initially designed 31 fault types, our validation process revealed that only 25 consistently produced user-facing degradations.
+Although this set of 25 fault types may not perfectly mirror the distribution of production incidents, it represents a far broader and more structured exploration of failure modes—including code-level, network, and resource faults—than any existing public dataset.
+
+In the re-evaluation stage, we select 11 recent SOTA RCA methods spanning different data modalities and architectural designs, including single-modal (metrics, traces) and multi-modal approaches.
+Rather than simply re-running existing implementations, we systematically re-engineer these methods into a unified evaluation framework with standardized input interfaces.
+Our implementation follows modern DevOps practices, containerizing each algorithm and enabling deployment on Kubernetes clusters.
+This standardized approach not only ensures fair comparison but also establishes a foundation for the broader RCA research ecosystem, where future datasets adhering to our data format can be seamlessly evaluated across all implemented methods.
+On our benchmark, these methods achieve an average \textit{Top@1} accuracy of only 0.21, with the best-performing method reaching merely 0.37, underscoring considerable room for further improvement.
+Furthermore, their execution times increased substantially from mere seconds on existing benchmarks to, in some cases, several hours, exposing severe scalability issues.
+This dramatic performance degradation reveals deep, systemic weaknesses in current data-driven RCA approaches.
+Through systematic failure mode analysis, we identify three critical patterns that expose fundamental limitations in existing models.
+(1) \textbf{Scalability issues}. Methods struggle with increased telemetry volume, with execution times escalating from seconds to hours. For example, CausalRCA~\cite{yu2023nezha} requires over 10 minutes to process a single failure case (8 minutes of data) in our benchmark.
+(2) \textbf{Observability blind spots}. Models fail when critical services lack sufficient telemetry data, a common scenario in production where monitoring coverage is incomplete.
+(3) \textbf{Modeling bottlenecks}. Existing approaches rely on assumptions that break under complex failure conditions, such as stable request rates during incidents.
+
+Based on these findings, we distill actionable guidelines for future RCA research.
+A critical insight concerns the gap between academic assumptions of complete observability and the reality of production systems with incomplete telemetry coverage.
+We argue that academic benchmarks must proactively simulate these imperfect conditions to foster the development of robust models prepared for production deployment.
+
+To summarize, this paper makes the following contributions:
+
+\begin{itemize}
+    \item We are the first to systematically reveal the over-simplicity of widely used public RCA benchmarks, demonstrating that their perceived difficulty is an artifact of simplistic evaluation.
+    \item We introduce a novel framework to synthesize a new large-scale, multi-modal benchmark that embodies complex failure phenomena validated by end-user impact.
+    \item Through a large-scale re-evaluation, we identify and analyze a set of critical, previously unreported failure patterns in SOTA models, revealing their fragility to complex causality, observability blind spots, and scalability limitations.
+    \item We establish a standardized and reproducible evaluation ecosystem for RCA research by re-engineering 11 SOTA algorithms into a unified, containerized framework, facilitating fair and scalable evaluation.
+    \item Based on our findings, we distill actionable guidelines for future research and publicly release our entire research artifact, including the benchmark, generation framework, and re-engineered models, to foster community progress.
+\end{itemize}
